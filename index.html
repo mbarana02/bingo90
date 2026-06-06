@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BINGO GASY</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap');
+        
+        body { font-family: 'Roboto', sans-serif; background-color: #050505; color: #ffffff; overflow-x: hidden; }
+        
+        .room-bg {
+            background: linear-gradient(135deg, #27272a 0%, #18181b 100%);
+            border-bottom: 1px solid #3f3f46;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .bingo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+        
+        .bingo-cell { 
+            aspect-ratio: 1; display: flex; align-items: center; justify-content: center; 
+            font-weight: 800; border-radius: 50%; font-size: 0.6rem; 
+            position: relative; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            overflow: hidden;
+        }
+
+        .bingo-header { font-weight: 900; font-size: 0.8rem; text-align: center; padding: 2px 0; border-radius: 4px; margin-bottom: 2px; }
+
+        /* 8 Themes for Cards */
+        .theme-1 .bingo-header { background: #9d4edd; color: white; box-shadow: 0 2px 0 #7b2cbf; }
+        .theme-1 .marked-ball { background: radial-gradient(circle at 30% 30%, #e9d5ff, #9333ea); box-shadow: 0 0 10px #a855f7, inset 0 0 3px white; color: white; }
+        .theme-2 .bingo-header { background: #00f5d4; color: black; box-shadow: 0 2px 0 #00b4d8; }
+        .theme-2 .marked-ball { background: radial-gradient(circle at 30% 30%, #a7f3d0, #059669); box-shadow: 0 0 10px #10b981, inset 0 0 3px white; color: white; }
+        .theme-3 .bingo-header { background: #f43f5e; color: white; box-shadow: 0 2px 0 #be123c; }
+        .theme-3 .marked-ball { background: radial-gradient(circle at 30% 30%, #fecdd3, #e11d48); box-shadow: 0 0 10px #f43f5e, inset 0 0 3px white; color: white; }
+        .theme-4 .bingo-header { background: #f59e0b; color: black; box-shadow: 0 2px 0 #b45309; }
+        .theme-4 .marked-ball { background: radial-gradient(circle at 30% 30%, #fef3c7, #d97706); box-shadow: 0 0 10px #f59e0b, inset 0 0 3px white; color: black; }
+        .theme-5 .bingo-header { background: #8b5cf6; color: white; box-shadow: 0 2px 0 #6d28d9; }
+        .theme-5 .marked-ball { background: radial-gradient(circle at 30% 30%, #ddd6fe, #7c3aed); box-shadow: 0 0 10px #8b5cf6, inset 0 0 3px white; color: white; }
+        .theme-6 .bingo-header { background: #06b6d4; color: black; box-shadow: 0 2px 0 #0891b2; }
+        .theme-6 .marked-ball { background: radial-gradient(circle at 30% 30%, #cffafe, #0284c7); box-shadow: 0 0 10px #06b6d4, inset 0 0 3px white; color: white; }
+        .theme-7 .bingo-header { background: #ec4899; color: white; box-shadow: 0 2px 0 #be185d; }
+        .theme-7 .marked-ball { background: radial-gradient(circle at 30% 30%, #fce7f3, #db2777); box-shadow: 0 0 10px #ec4899, inset 0 0 3px white; color: white; }
+        .theme-8 .bingo-header { background: #10b981; color: black; box-shadow: 0 2px 0 #059669; }
+        .theme-8 .marked-ball { background: radial-gradient(circle at 30% 30%, #d1fae5, #059669); box-shadow: 0 0 10px #10b981, inset 0 0 3px white; color: white; }
+
+        .free-cell { 
+            background: radial-gradient(circle at 30% 30%, #ffcc00, #ff9900) !important; 
+            color: black !important; 
+            box-shadow: 0 0 8px #ff9e00; 
+            font-size: 0.9rem; border: 1px solid #fff;
+        }
+
+        .marked-ball {
+            position: absolute; width: 100%; height: 100%; border-radius: 50%; z-index: 10;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; align-items: center; justify-content: center; font-size: 0.65em; font-weight: 900;
+        }
+
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes dropBounce {
+            0% { transform: translateY(-50px) scale(0.5); opacity: 0; }
+            60% { transform: translateY(10px) scale(1.1); opacity: 1; }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .falling-ball-anim { animation: dropBounce 0.6s ease-out forwards; }
+
+        .nav-item.active { color: #ff6b00; }
+        .nav-item { color: #666; transition: 0.3s; }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            z-index: 100; display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-content {
+            background: #18181b; border-radius: 16px; padding: 20px; width: 90%; max-width: 350px;
+            border: 1px solid #3f3f46; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TOAST NOTIFICATION (Fanamarihana Kely) -->
+    <div id="toast-notification" class="fixed top-24 left-1/2 transform -translate-x-1/2 bg-zinc-800 border border-orange-500 text-white px-4 py-3 rounded-xl shadow-2xl z-[80] hidden transition-all duration-300 flex items-center gap-3 pointer-events-none">
+        <div class="bg-orange-500 rounded-full w-8 h-8 flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-bell text-black text-sm"></i>
+        </div>
+        <div>
+            <div class="text-[10px] text-orange-400 font-bold uppercase tracking-wider">Bingo Voalohany!</div>
+            <div id="toast-message" class="text-sm font-bold text-white">Nisy nahazo 5 mitsivalana!</div>
+        </div>
+    </div>
+
+    <!-- LANDING PAGE -->
+    <div id="landing-page" class="fixed inset-0 z-[60] bg-black flex flex-col items-center justify-center p-6">
+        <div class="text-center cursor-pointer transform active:scale-95 transition" onclick="showScreen('page-register')">
+            <div class="w-28 h-28 mx-auto bg-gradient-to-br from-green-500 to-yellow-500 rounded-full flex items-center justify-center text-black font-black text-5xl shadow-[0_0_30px_rgba(251,191,36,0.6)] mb-6 border-4 border-white">B</div>
+            <h1 class="text-4xl font-black italic text-white mb-2">BINGO <span class="text-yellow-400 text-2xl">GASY</span></h1>
+            <p class="text-gray-400 text-sm animate-pulse">Tsindrio hidirana</p>
+        </div>
+    </div>
+
+    <!-- REGISTER PAGE -->
+    <div id="page-register" class="fixed inset-0 z-[60] bg-black hidden flex-col items-center justify-center p-6 overflow-y-auto">
+        <div class="w-full max-w-sm py-10">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center">Fisoratana Anarana</h2>
+            <div class="space-y-4 mb-6">
+                <input type="text" id="reg-firstname" placeholder="Anarana" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white focus:outline-none focus:border-orange-500">
+                <input type="text" id="reg-lastname" placeholder="Fanampiny" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white focus:outline-none focus:border-orange-500">
+                <input type="number" id="reg-year" placeholder="Taona nahaterahana" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white focus:outline-none focus:border-orange-500">
+            </div>
+            <button onclick="handleRegister()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg mb-4 active:scale-95 transition">HISORATRA ANARANA</button>
+            <div class="relative flex py-2 items-center"><div class="flex-grow border-t border-zinc-700"></div><span class="flex-shrink mx-4 text-zinc-500 text-xs">NA</span><div class="flex-grow border-t border-zinc-700"></div></div>
+            <button onclick="handleGoogleLogin()" class="w-full bg-white text-black font-bold py-3 rounded-lg flex items-center justify-center gap-2 mt-2 active:scale-95 transition">
+                <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                Continuer avec Google
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app-container" class="hidden flex-col min-h-screen pb-20 w-full">
+        <header class="flex justify-between items-center p-3 bg-black sticky top-0 z-50 border-b border-gray-800">
+            <div class="flex items-center gap-1"><span class="text-lg font-bold italic text-white">BINGO</span><span class="text-[10px] font-black text-yellow-400 tracking-widest">GASY</span></div>
+            <div class="flex items-center gap-3">
+                <div class="relative cursor-pointer" onclick="toggleBalanceModal()">
+                    <div class="bg-red-600 px-3 py-1.5 rounded-md flex items-center gap-2 shadow-lg border border-red-400 active:scale-95 transition">
+                        <i class="fas fa-wallet text-white text-xs"></i><span class="font-bold text-sm" id="header-balance">0 Ar</span>
+                    </div>
+                    <span id="notif-dot" class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-black hidden animate-pulse"></span>
+                </div>
+                <button class="relative"><i class="far fa-bell text-xl text-gray-300"></i></button>
+            </div>
+        </header>
+
+        <div id="page-jeu" class="hidden flex-1 overflow-y-auto w-full pb-4">
+            <div class="room-bg p-4 pb-5 rounded-b-[2rem] relative z-10">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex items-center gap-2 bg-black/40 px-3 py-1.5 rounded-full border border-gray-600">
+                        <i class="fas fa-users text-white text-sm"></i><span class="font-bold text-white text-sm" id="player-count">0</span><span class="text-xs text-gray-300">mpilalao</span>
+                    </div>
+                    <div class="bg-orange-600 px-3 py-1.5 rounded-full flex items-center gap-2 shadow-lg border border-orange-400">
+                        <i class="fas fa-trophy text-white text-sm"></i><span class="font-bold text-white text-sm" id="jackpot-display">0 Ar</span>
+                    </div>
+                </div>
+                <div id="active-players-list" class="flex gap-2 overflow-x-auto hide-scroll pb-1 px-1 min-h-[45px]">
+                    <p class="text-gray-400 text-xs italic w-full text-center py-3">Tsy mbola misy mpilalao...</p>
+                </div>
+            </div>
+
+            <div class="px-4 pt-4">
+                <div class="flex flex-col items-center justify-center mb-4">
+                    <div id="timer-view" class="text-2xl font-mono font-bold text-white tracking-widest flex items-center gap-2 mb-4">
+                        <i class="far fa-stopwatch text-gray-400"></i><span id="timer-text">03:00</span>
+                    </div>
+                    <div id="tirage-view" class="hidden w-full flex flex-col items-center mb-4">
+                        <div class="w-20 h-20 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-orange-600 shadow-[0_10px_30px_rgba(251,191,36,0.4)] border-4 border-white falling-ball-anim flex items-center justify-center mb-2">
+                            <span class="text-3xl font-black text-white drop-shadow-lg" id="current-ball-num">?</span>
+                        </div>
+                        <span class="text-xs text-orange-400 font-bold uppercase tracking-wider">Tirage en cours...</span>
+                    </div>
+                    <div class="w-full bg-zinc-900/50 rounded-lg p-2 border border-zinc-800 mb-4">
+                        <div id="balls-history" class="flex gap-2 overflow-x-auto hide-scroll justify-center">
+                            <span class="text-xs text-gray-600 italic w-full text-center py-1">Mbola tsy misy...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center mb-4 bg-zinc-900/80 p-4 rounded-xl border border-zinc-800 shadow-lg">
+                    <div class="flex items-center gap-2"><i class="fas fa-tags text-orange-500"></i><span class="text-lg font-bold" id="current-bet">0 Ar</span></div>
+                    <div class="text-right">
+                        <p class="text-orange-500 text-[10px] font-bold mb-1">Min. 2 karatra</p>
+                        <button onclick="buyCards()" id="btn-play" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-2.5 px-6 rounded-lg shadow-[0_4px_0_rgb(154,52,18)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-50">ACHETER</button>
+                    </div>
+                </div>
+
+                <div id="cards-container" class="space-y-4 pb-4">
+                    <p class="text-center text-gray-400 text-xs mb-3">Tsindrio ny karatra mba hifidiana (Max 4)</p>
+                    <div class="grid grid-cols-2 gap-2" id="card-pool-grid"></div>
+                </div>
+
+                <div class="mt-6 mb-10">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase mb-3 flex items-center gap-2"><i class="fas fa-history"></i> Historique ny Lalao</h3>
+                    <div id="history-list" class="space-y-2"><p class="text-center text-zinc-600 text-xs py-4">Tsy mbola misy tantatra</p></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-profil" class="hidden flex-1 p-4 w-full">
+            <h2 class="text-xl font-bold mb-4">Profil</h2>
+            <div class="bg-zinc-900 rounded-xl p-4 border border-zinc-800 mb-4 flex flex-col items-center">
+                <img src="https://ui-avatars.com/api/?name=User&background=random" id="profile-img" class="w-20 h-20 rounded-full border-2 border-orange-500 mb-3">
+                <div class="w-full space-y-3">
+                    <input type="text" id="edit-name" placeholder="Anarana vaovao" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-2 text-white text-center">
+                    <input type="text" id="edit-img-url" placeholder="URL sary vaovao (optional)" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-2 text-white text-center text-xs">
+                    <button onclick="saveProfile()" class="w-full bg-orange-600 text-white font-bold py-2 rounded-lg">Tehirizo</button>
+                </div>
+            </div>
+            <div class="bg-red-600/20 border border-red-600 rounded-xl p-4 mb-4 text-center">
+                <div class="text-gray-400 text-xs mb-1">Solde Actuel</div>
+                <div class="text-3xl font-black text-red-500" id="profile-balance">0 Ar</div>
+            </div>
+        </div>
+
+        <div id="page-accueil" class="hidden flex-1 p-4 flex items-center justify-center w-full">
+            <div class="text-center text-gray-500"><i class="fas fa-home text-4xl mb-2"></i><p>Tongasoa eto amin'ny BINGO GASY</p><button onclick="showScreen('page-jeu')" class="mt-4 bg-orange-600 text-white px-6 py-2 rounded-full font-bold">Manomboka</button></div>
+        </div>
+        <div id="page-tantara" class="hidden flex-1 p-4 w-full">
+            <h2 class="text-xl font-bold mb-4">Tantara Feno</h2>
+            <div id="history-list-full" class="space-y-2"><p class="text-center text-zinc-600 text-xs py-4">Tsy mbola misy tantatra</p></div>
+        </div>
+    </div>
+
+    <!-- MODALS -->
+    <div id="balance-modal" class="modal-overlay" onclick="closeBalanceModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <h3 class="text-lg font-bold text-center mb-4">Vola & Fandoavana</h3>
+            <div class="space-y-3">
+                <button onclick="makeDeposit(); closeBalanceModal()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2"><i class="fas fa-plus-circle"></i> Dépôt</button>
+                <button class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2"><i class="fas fa-minus-circle"></i> Retrait</button>
+                <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2"><i class="fas fa-exchange-alt"></i> Transfert</button>
+            </div>
+            <button onclick="closeBalanceModal()" class="w-full mt-4 text-gray-400 text-sm py-2">Akaify</button>
+        </div>
+    </div>
+
+    <div id="winner-modal" class="modal-overlay" onclick="closeWinnerModal(event)">
+        <div class="modal-content text-center" onclick="event.stopPropagation()">
+            <div class="text-5xl mb-2">🏆</div>
+            <h2 class="text-3xl font-black text-yellow-400 mb-1 italic">CARTON PLEIN!</h2>
+            <p class="text-white text-sm mb-4" id="winner-name">Nisy nahafeno karatra tanteraka!</p>
+            <p class="text-orange-400 font-bold text-xl mb-6" id="win-prize-text">+0 Ar</p>
+            <button onclick="closeWinnerModal()" class="bg-yellow-500 text-black font-bold py-2.5 px-8 rounded-full w-full active:scale-95 transition">OK - Farany</button>
+        </div>
+    </div>
+
+    <div id="history-modal" class="modal-overlay" onclick="closeHistoryModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-white">Karatra Nahazo BINGO</h3>
+                <button onclick="closeHistoryModal()" class="text-gray-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div id="history-card-display" class="bg-zinc-800 p-3 rounded-lg flex justify-center"></div>
+        </div>
+    </div>
+
+    <nav id="bottom-nav" class="fixed bottom-0 w-full bg-black border-t border-gray-800 flex justify-around items-center py-3 z-50 pb-5 hidden">
+        <div class="nav-item flex flex-col items-center gap-1 cursor-pointer w-1/4" onclick="showScreen('page-accueil')" data-page="accueil"><i class="fas fa-home text-lg"></i><span class="text-[10px] font-medium">Accueil</span></div>
+        <div class="nav-item active flex flex-col items-center gap-1 cursor-pointer w-1/4" onclick="showScreen('page-jeu')" data-page="jeu"><i class="fas fa-dice text-lg"></i><span class="text-[10px] font-medium">Lalao</span></div>
+        <div class="nav-item flex flex-col items-center gap-1 cursor-pointer w-1/4" onclick="showScreen('page-tantara')" data-page="tantara"><i class="fas fa-history text-lg"></i><span class="text-[10px] font-medium">Tantara</span></div>
+        <div class="nav-item flex flex-col items-center gap-1 cursor-pointer w-1/4" onclick="showScreen('page-profil')" data-page="profil"><i class="fas fa-user text-lg"></i><span class="text-[10px] font-medium">Profil</span></div>
+    </nav>
+
+    <script>
+        let balance = 0, selectedCards = [], generatedCardsData = [];
+        const CARD_PRICE = 100;
+        let isPlaying = false, timerInterval, drawInterval;
+        let drawnNumbersGlobal = new Set(), currentJackpot = 0, hasMovement = false;
+        const TOTAL_CYCLE_TIME = 180; 
+        let timeLeft = TOTAL_CYCLE_TIME, gameState = 'COUNTDOWN', drawStartTime = 0;
+        let last10Balls = [], gameHistory = [];
+        let currentPlayer = { name: 'Mpilalao', img: 'User' };
+        let uniquePlayers = new Set();
+        let quineAnnounced = false; // Fanamarihana Quine
+
+        function showScreen(id) {
+            ['landing-page', 'page-register', 'app-container'].forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+                document.getElementById(s).classList.remove('flex');
+            });
+            ['page-jeu', 'page-accueil', 'page-profil', 'page-tantara'].forEach(p => document.getElementById(p).classList.add('hidden'));
+
+            if (id === 'landing-page' || id === 'page-register') {
+                const el = document.getElementById(id);
+                el.classList.remove('hidden'); el.classList.add('flex');
+            } else {
+                const app = document.getElementById('app-container');
+                app.classList.remove('hidden'); app.classList.add('flex');
+                document.getElementById(id === 'app-container' ? 'page-jeu' : id).classList.remove('hidden');
+                document.getElementById('bottom-nav').classList.remove('hidden');
+                document.getElementById('bottom-nav').classList.add('flex');
+            }
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            const navBtn = document.querySelector(`.nav-item[data-page="${id.replace('page-', '')}"]`);
+            if(navBtn) navBtn.classList.add('active');
+        }
+
+        function handleRegister() {
+            let fname = document.getElementById('reg-firstname').value.trim() || "Mpilalao";
+            let lname = document.getElementById('reg-lastname').value.trim() || "Gasy";
+            let year = document.getElementById('reg-year').value || 1990;
+            if (new Date().getFullYear() - parseInt(year) < 18) return alert("Miala tsiny! 18 taona farafahakeliny.");
+            currentPlayer = { name: `${fname} ${lname}`, img: fname };
+            finishLogin();
+        }
+        function handleGoogleLogin() { currentPlayer = { name: 'Zara', img: 'Zara' }; finishLogin(); }
+        function finishLogin() { updateProfileUI(); uniquePlayers.add(currentPlayer.name); showScreen('page-jeu'); initGame(); }
+
+        function makeDeposit() { balance += 5000; updateBalanceUI(); triggerNotification(); alert("Nampiditra 5000 Ar (Demo)"); }
+        function triggerNotification() { hasMovement = true; document.getElementById('notif-dot').classList.remove('hidden'); }
+        function updateBalanceUI() {
+            const f = balance.toLocaleString() + ' Ar';
+            document.getElementById('header-balance').innerText = f;
+            document.getElementById('profile-balance').innerText = f;
+        }
+        function toggleBalanceModal() { document.getElementById('balance-modal').classList.add('show'); }
+        function closeBalanceModal(e) { if(!e || e.target.id === 'balance-modal') document.getElementById('balance-modal').classList.remove('show'); }
+
+        function updateProfileUI() {
+            document.getElementById('profile-img').src = currentPlayer.img.startsWith('http') ? currentPlayer.img : `https://ui-avatars.com/api/?name=${currentPlayer.img}&background=random`;
+            document.getElementById('edit-name').value = currentPlayer.name;
+        }
+        function saveProfile() {
+            const newName = document.getElementById('edit-name').value.trim();
+            const newImg = document.getElementById('edit-img-url').value.trim();
+            if(newName) currentPlayer.name = newName;
+            if(newImg) currentPlayer.img = newImg;
+            updateProfileUI(); updateUI();
+            alert("Voatahiry ny profil!");
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-notification');
+            document.getElementById('toast-message').innerText = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => { toast.classList.add('hidden'); }, 4000);
+        }
+
+        function initGame() { generateCardPool(); updateUI(); startGameLoop(); }
+
+        function generateCardPool() {
+            const grid = document.getElementById('card-pool-grid');
+            if(!grid) return;
+            grid.innerHTML = '';
+            const themes = ['theme-1','theme-2','theme-3','theme-4','theme-5','theme-6','theme-7','theme-8'];
+            for(let i=0; i<8; i++) {
+                const cardData = generateBingoCardData();
+                generatedCardsData.push(cardData);
+                const cardEl = document.createElement('div');
+                cardEl.className = `${themes[i]} bg-black rounded-lg p-1.5 relative cursor-pointer border border-zinc-800`;
+                cardEl.id = `pool-card-${i}`;
+                cardEl.onclick = () => toggleCardSelection(i);
+                cardEl.innerHTML = buildCardHTML(cardData, i) + 
+                    `<div class="absolute top-1 right-1 w-4 h-4 rounded-full border border-white/30 bg-black/50 flex items-center justify-center check-indicator"><i class="fas fa-check text-white text-[8px] opacity-0"></i></div>`;
+                grid.appendChild(cardEl);
+            }
+        }
+
+        function generateBingoCardData() {
+            const ranges = { B: [1,15], I: [16,30], N: [31,45], G: [46,60], O: [61,75] };
+            const card = { B: [], I: [], N: [], G: [], O: [] };
+            for (let col in ranges) {
+                const [min, max] = ranges[col];
+                const nums = new Set();
+                while(nums.size < 5) nums.add(Math.floor(Math.random() * (max - min + 1)) + min);
+                card[col] = Array.from(nums);
+            }
+            return card;
+        }
+
+        function buildCardHTML(cardData, cardIndex) {
+            let html = `<div class="bingo-grid">`;
+            ['B','I','N','G','O'].forEach(l => html += `<div class="bingo-header">${l}</div>`);
+            for(let r=0; r<5; r++) {
+                ['B','I','N','G','O'].forEach(c => {
+                    const val = cardData[c][r];
+                    const isFree = c === 'N' && r === 2;
+                    const uniqueId = `cell-${cardIndex}-${c}-${r}`;
+                    const displayVal = isFree ? '★' : val;
+                    const freeClass = isFree ? 'free-cell' : '';
+                    const freeAttr = isFree ? 'data-free="true"' : '';
+                    html += `<div id="${uniqueId}" class="bingo-cell ${freeClass}" data-val="${val}" ${freeAttr}>${displayVal}</div>`;
+                });
+            }
+            html += `</div>`;
+            return html;
+        }
+
+        function toggleCardSelection(index) {
+            if(gameState === 'DRAWING') return;
+            const el = document.getElementById(`pool-card-${index}`);
+            const checkIcon = el.querySelector('.check-indicator i');
+            const idx = selectedCards.indexOf(index);
+            if(idx > -1) {
+                selectedCards.splice(idx, 1);
+                el.classList.remove('ring-2', 'ring-orange-500');
+                checkIcon.classList.add('opacity-0');
+            } else {
+                if(selectedCards.length >= 4) return alert('Max 4 karatra!');
+                selectedCards.push(index);
+                el.classList.add('ring-2', 'ring-orange-500');
+                checkIcon.classList.remove('opacity-0');
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            const bet = selectedCards.length * CARD_PRICE;
+            document.getElementById('current-bet').innerText = bet.toLocaleString() + ' Ar';
+            currentJackpot = Math.floor(selectedCards.length * CARD_PRICE * 0.75);
+            document.getElementById('jackpot-display').innerText = currentJackpot.toLocaleString() + ' Ar';
+            document.getElementById('player-count').innerText = uniquePlayers.size;
+            
+            const playerList = document.getElementById('active-players-list');
+            playerList.innerHTML = Array.from(uniquePlayers).slice(0,8).map(p => `
+                <div class="flex flex-col items-center min-w-[40px]">
+                    <img src="${p===currentPlayer.name ? currentPlayer.img : `https://ui-avatars.com/api/?name=${p}&background=random`}" class="w-8 h-8 rounded-full border-2 ${p===currentPlayer.name?'border-orange-500':'border-zinc-600'}">
+                    <span class="text-[8px] mt-1 font-bold truncate w-full text-center">${p===currentPlayer.name?'IANAO':p.split(' ')[0]}</span>
+                </div>`).join('') || '<p class="text-gray-400 text-xs italic w-full text-center py-3">Tsy mbola misy mpilalao...</p>';
+
+            const btn = document.getElementById('btn-play');
+            if(btn) {
+                if(selectedCards.length < 2) { btn.disabled = true; btn.innerText = "Min 2"; }
+                else if (balance < bet) { btn.disabled = true; btn.innerText = "Tsy ampy"; }
+                else { btn.disabled = false; btn.innerText = "ACHETER"; }
+            }
+        }
+
+        function buyCards() {
+            if(gameState !== 'COUNTDOWN') return alert("Tsy azo atao io rehefa mandeha ny fisarihana.");
+            const bet = selectedCards.length * CARD_PRICE;
+            balance -= bet;
+            updateBalanceUI();
+            triggerNotification();
+            uniquePlayers.add(currentPlayer.name);
+            isPlaying = true;
+            document.getElementById('btn-play').disabled = true;
+            document.getElementById('btn-play').innerText = "MIANDRY...";
+            renderActiveCards();
+            updateUI();
+        }
+
+        function renderActiveCards() {
+            const container = document.getElementById('cards-container');
+            container.innerHTML = '<div class="grid grid-cols-2 gap-2" id="active-cards-grid"></div>';
+            const grid = document.getElementById('active-cards-grid');
+            selectedCards.forEach((idx, i) => {
+                const cardData = generatedCardsData[idx];
+                const themes = ['theme-1','theme-2','theme-3','theme-4','theme-5','theme-6','theme-7','theme-8'];
+                const cardEl = document.createElement('div');
+                cardEl.className = `${themes[idx%8]} bg-black rounded-lg p-1.5 border border-zinc-700`;
+                cardEl.innerHTML = buildCardHTML(cardData, i);
+                grid.appendChild(cardEl);
+            });
+        }
+
+        function startGameLoop() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameState === 'COUNTDOWN') {
+                    timeLeft--;
+                    if (timeLeft <= 0) startTirageSequence();
+                }
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            let m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            let s = (timeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('timer-text').innerText = `${m}:${s}`;
+        }
+
+        function startTirageSequence() {
+            gameState = 'DRAWING';
+            quineAnnounced = false; // Reset Quine notification for new round
+            drawStartTime = Date.now();
+            const timerView = document.getElementById('timer-view');
+            const tirageView = document.getElementById('tirage-view');
+            const ballNumEl = document.getElementById('current-ball-num');
+            
+            timerView.classList.add('hidden');
+            tirageView.classList.remove('hidden');
+            drawnNumbersGlobal.clear();
+            last10Balls = [];
+            updateBallsHistoryUI();
+            ballNumEl.innerText = "GO!";
+            
+            setTimeout(() => {
+                let count = 0;
+                drawInterval = setInterval(() => {
+                    if(count >= 75) { endDrawSequence(); return; }
+                    let num;
+                    do { num = Math.floor(Math.random() * 75) + 1; } while(drawnNumbersGlobal.has(num));
+                    drawnNumbersGlobal.add(num);
+                    count++;
+                    
+                    const ballContainer = tirageView.querySelector('div');
+                    ballContainer.classList.remove('falling-ball-anim');
+                    void ballContainer.offsetWidth;
+                    ballContainer.classList.add('falling-ball-anim');
+                    ballNumEl.innerText = num;
+                    
+                    last10Balls.unshift(num);
+                    if(last10Balls.length > 10) last10Balls.pop();
+                    updateBallsHistoryUI();
+                    markCardsDirectly(num);
+                    
+                    const winResult = checkForWin();
+                    if (winResult) {
+                        if (winResult.type === 'Carton Plein') {
+                            // Mijanona ny lalao raha Carton Plein
+                            clearInterval(drawInterval);
+                            showWinnerModal(winResult);
+                            endDrawSequence();
+                        } else if (winResult.type === 'Quine' && !quineAnnounced) {
+                            // Fanamarihana kely fotsiny, tsy mijanona ny lalao
+                            quineAnnounced = true;
+                            showToast(`Nisy nahazo 5 ${winResult.detail} voalohany!`);
+                        }
+                    }
+                }, 2500);
+            }, 1000);
+        }
+
+        function endDrawSequence() {
+            gameState = 'PAUSE';
+            clearInterval(drawInterval);
+            document.getElementById('timer-view').classList.remove('hidden');
+            document.getElementById('tirage-view').classList.add('hidden');
+            
+            let drawDurationSec = Math.floor((Date.now() - drawStartTime) / 1000);
+            timeLeft = Math.max(15, TOTAL_CYCLE_TIME - drawDurationSec);
+            
+            saveToHistory();
+            
+            setTimeout(() => {
+                gameState = 'COUNTDOWN';
+                isPlaying = false;
+                selectedCards = [];
+                const btn = document.getElementById('btn-play');
+                if(btn) { btn.disabled = false; btn.innerText = "ACHETER"; }
+                document.getElementById('cards-container').innerHTML = '<p class="text-center text-gray-400 text-xs mb-3">Tsindrio ny karatra mba hifidiana (Max 4)</p><div class="grid grid-cols-2 gap-2" id="card-pool-grid"></div>';
+                generatedCardsData = [];
+                generateCardPool();
+                updateUI();
+            }, 3000);
+        }
+
+        function updateBallsHistoryUI() {
+            const container = document.getElementById('balls-history');
+            container.innerHTML = last10Balls.length ? last10Balls.map(n => `<div class="min-w-[28px] h-[28px] rounded-full bg-gradient-to-br from-yellow-300 to-orange-500 flex items-center justify-center text-black font-bold text-[10px] shadow-md border border-white/50 flex-shrink-0">${n}</div>`).join('') : '<span class="text-xs text-gray-600 italic w-full text-center py-1">Mbola tsy misy...</span>';
+        }
+
+        function markCardsDirectly(num) {
+            selectedCards.forEach((cardIdx, i) => {
+                const cardData = generatedCardsData[cardIdx];
+                ['B','I','N','G','O'].forEach(c => {
+                    if(cardData[c].includes(num)) {
+                        const r = cardData[c].indexOf(num);
+                        const cellEl = document.getElementById(`cell-${i}-${c}-${r}`);
+                        if(cellEl && !cellEl.querySelector('.marked-ball') && !cellEl.dataset.free) {
+                            const marker = document.createElement('div');
+                            marker.className = 'marked-ball';
+                            marker.innerText = num;
+                            cellEl.appendChild(marker);
+                        }
+                    }
+                });
+            });
+        }
+
+        function checkForWin() {
+            for (let idx of selectedCards) {
+                const cardData = generatedCardsData[idx];
+                
+                // 1. Manamarina Carton Plein (25 rehetra voamarika)
+                let totalMarked = 0;
+                ['B','I','N','G','O'].forEach(c => {
+                    cardData[c].forEach((val, r) => {
+                        const isFree = c==='N' && r===2;
+                        if(isFree || drawnNumbersGlobal.has(val)) totalMarked++;
+                    });
+                });
+                if (totalMarked === 25) {
+                    return { type: 'Carton Plein', cardIndex: idx };
+                }
+
+                // 2. Manamarina Quine (5 mitsivalana/mitsangana)
+                let quineFound = false;
+                let quineType = '';
+
+                for(let r=0; r<5; r++) {
+                    let marked = 0;
+                    let line = [];
+                    ['B','I','N','G','O'].forEach(c => {
+                        const val = cardData[c][r];
+                        const isFree = c==='N' && r===2;
+                        if(isFree || drawnNumbersGlobal.has(val)) { marked++; line.push(`${c}${r}`); }
+                    });
+                    if(marked === 5 && !line.includes('N2')) { quineFound = true; quineType = 'mitsivalana'; }
+                }
+                for(let c=0; c<5; c++) {
+                    let marked = 0;
+                    let line = [];
+                    for(let r=0; r<5; r++) {
+                        const val = cardData[['B','I','N','G','O'][c]][r];
+                        const isFree = c===2 && r===2;
+                        if(isFree || drawnNumbersGlobal.has(val)) { marked++; line.push(`${['B','I','N','G','O'][c]}${r}`); }
+                    }
+                    if(marked === 5 && !line.includes('N2')) { quineFound = true; quineType = 'mitsangana'; }
+                }
+                let d1 = ['B0','I1','G3','O4'];
+                if(d1.every(pos => {
+                    const [c,r] = pos.split('');
+                    return drawnNumbersGlobal.has(cardData[c][parseInt(r)]);
+                })) { quineFound = true; quineType = 'diagonal'; }
+                
+                let d2 = ['O0','G1','I3','B4'];
+                if(d2.every(pos => {
+                    const [c,r] = pos.split('');
+                    return drawnNumbersGlobal.has(cardData[c][parseInt(r)]);
+                })) { quineFound = true; quineType = 'diagonal'; }
+
+                if (quineFound) return { type: 'Quine', detail: quineType };
+            }
+            return null;
+        }
+
+        function showWinnerModal(winResult) {
+            const prize = Math.floor(currentJackpot * 0.75);
+            document.getElementById('winner-name').innerText = `${currentPlayer.name} no nandresy Carton Plein!`;
+            document.getElementById('win-prize-text').innerText = `+${prize.toLocaleString()} Ar`;
+            document.getElementById('winner-modal').classList.add('show');
+            balance += prize;
+            updateBalanceUI();
+            triggerNotification();
+        }
+        function closeWinnerModal(e) { if(!e || e.target.id === 'winner-modal') document.getElementById('winner-modal').classList.remove('show'); }
+
+        function saveToHistory() {
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+            const prize = Math.floor(currentJackpot * 0.75);
+            gameHistory.unshift({
+                time: timeStr, winner: currentPlayer.name, prize: prize,
+                cardData: generatedCardsData[selectedCards[0]] || generateBingoCardData()
+            });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const html = gameHistory.map((h, i) => `
+                <div class="bg-zinc-900 border border-zinc-800 rounded-lg p-3 flex justify-between items-center cursor-pointer hover:bg-zinc-800 transition" onclick="showHistoryDetail(${i})">
+                    <div><div class="text-xs text-gray-500">${h.time}</div><div class="font-bold text-sm text-white">${h.winner}</div></div>
+                    <div class="text-orange-400 font-bold text-sm">+${h.prize.toLocaleString()} Ar</div>
+                </div>`).join('');
+            document.getElementById('history-list').innerHTML = html || '<p class="text-center text-zinc-600 text-xs py-4">Tsy mbola misy tantatra</p>';
+            document.getElementById('history-list-full').innerHTML = html || '<p class="text-center text-zinc-600 text-xs py-4">Tsy mbola misy tantatra</p>';
+        }
+
+        function showHistoryDetail(index) {
+            const h = gameHistory[index];
+            const container = document.getElementById('history-card-display');
+            container.innerHTML = `<div class="w-48">${buildCardHTML(h.cardData, 'hist')}</div>`;
+            document.getElementById('history-modal').classList.add('show');
+        }
+        function closeHistoryModal(e) { if(!e || e.target.id === 'history-modal') document.getElementById('history-modal').classList.remove('show'); }
+    </script>
+</body>
+</html>
